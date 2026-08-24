@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4T CIS Pixel 3D Conceptual Viewer</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #0e1117;
+      color: #f5f7fa;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    #viewer {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    canvas { display: block; }
+
+    #title {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      background: rgba(18, 24, 35, 0.88);
+      border: 1px solid rgba(120, 180, 255, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      line-height: 1.45;
+      pointer-events: none;
+    }
+
+    #title h2 {
+      margin: 0 0 3px;
+      color: #79c2ff;
+      font-size: 17px;
+    }
+
+    #title p {
+      margin: 0;
+      color: #d8dee9;
+      font-size: 11px;
+    }
+
+    #panel {
+      position: absolute;
+      top: 8px;
+      right: 28px;
+      z-index: 10;
+      width: 205px;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(18, 24, 35, 0.88);
+      border: 1px solid rgba(120, 180, 255, 0.35);
+    }
+
+    #panel h3 {
+      margin: 0 0 8px;
+      color: #ffffff;
+      font-size: 14px;
+    }
+
+    #panel label {
+      display: block;
+      margin: 6px 0;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    #panel input {
+      margin-right: 7px;
+      vertical-align: middle;
+    }
+
+    #panel button {
+      width: 100%;
+      margin-top: 7px;
+      padding: 7px 8px;
+      border: 1px solid #4fd27b;
+      border-radius: 6px;
+      background: #173c29;
+      color: #c9ffe0;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #panel button:hover {
+      background: #23553a;
+    }
+
+    #info {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      z-index: 10;
+      max-width: 470px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: rgba(18, 24, 35, 0.90);
+      border-left: 4px solid #52d273;
+      font-size: 12px;
+      line-height: 1.52;
+      pointer-events: none;
+    }
+
+    #info strong { color: #70e58a; }
+
+    #legend {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      z-index: 10;
+      width: 205px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(18, 24, 35, 0.88);
+      border: 1px solid rgba(120, 180, 255, 0.35);
+      font-size: 11px;
+      line-height: 1.65;
+      pointer-events: none;
+    }
+
+    #legend strong { color: #ffffff; }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      margin-right: 6px;
+      border-radius: 50%;
+      vertical-align: middle;
+    }
+
+    #tooltip {
+      position: absolute;
+      z-index: 20;
+      display: none;
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.84);
+      color: white;
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    #errorBox {
+      position: absolute;
+      z-index: 30;
+      display: none;
+      left: 50%;
+      top: 50%;
+      width: min(680px, 90%);
+      transform: translate(-50%, -50%);
+      padding: 18px;
+      border: 1px solid #ff8585;
+      border-radius: 10px;
+      background: rgba(75, 20, 25, 0.95);
+      color: #ffe4e4;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="viewer"></div>
+
+  <div id="title">
+    <h2>4T CIS Pixel — 3D Conceptual Viewer</h2>
+    <p>회전: 좌클릭 드래그 · 확대/축소: 휠 · 이동: 우클릭 드래그</p>
+  </div>
+
+  <div id="panel">
+    <h3>표시 레이어</h3>
+    <label><input id="toggleCesl" type="checkbox" checked /> Tensile CESL</label>
+    <label><input id="toggleRetro" type="checkbox" checked /> Retrograde Well</label>
+    <label><input id="toggleHalo" type="checkbox" checked /> Asymmetric Halo</label>
+    <label><input id="toggleLabels" type="checkbox" checked /> 라벨 표시</label>
+    <label><input id="toggleWire" type="checkbox" checked /> 연결 배선 표시</label>
+    <label><input id="toggleFlow" type="checkbox" checked /> 전기 신호 흐름</label>
+    <button id="focusSf">SF NMOS 확대 보기</button>
+    <button id="resetView">전체 CIS Pixel 보기</button>
+  </div>
+
+  <div id="info">
+    <strong>4T CMOS Image Sensor(CIS) Pixel 동작</strong><br />
+    1) PPD는 빛에 의해 생성된 전하를 저장합니다.<br />
+    2) TG는 PPD의 전하를 Floating Diffusion(FD)으로 전달합니다.<br />
+    3) FD는 전하량을 전압 신호로 변환합니다.<br />
+    4) SF NMOS는 FD 전압을 column readout 방향으로 전달합니다.<br /><br />
+    <strong>현재 TCAD 최적화 대상:</strong><br />
+    SF NMOS channel의 Retrograde Well + Minimum Asymmetric Halo +
+    Tensile CESL 공정 공동 최적화
+  </div>
+
+  <div id="legend">
+    <strong>SF NMOS 구조 범례</strong><br />
+    <span class="legend-dot" style="background:#4e79a7;"></span>n+ Source / Drain<br />
+    <span class="legend-dot" style="background:#c9a36a;"></span>p-body / substrate<br />
+    <span class="legend-dot" style="background:#d94e55;"></span>Retrograde p+ peak<br />
+    <span class="legend-dot" style="background:#b47bc3;"></span>Asymmetric halo<br />
+    <span class="legend-dot" style="background:#44d47a;"></span>Tensile CESL
+  </div>
+
+  <div id="tooltip"></div>
+  <div id="errorBox"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const viewer = document.getElementById("viewer");
+    const tooltip = document.getElementById("tooltip");
+    const errorBox = document.getElementById("errorBox");
+
+    try {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0e1117);
+
+      const camera = new THREE.PerspectiveCamera(
+        45,
+        viewer.clientWidth / viewer.clientHeight,
+        0.1,
+        1000
+      );
+
+      const pixelCameraPosition = new THREE.Vector3(14, 13, 18);
+      const pixelTarget = new THREE.Vector3(0, 0, 0);
+
+      const sfCameraPosition = new THREE.Vector3(8.1, 6.0, 9.0);
+      const sfTarget = new THREE.Vector3(3.35, 0.95, 0.5);
+
+      let cameraGoal = pixelCameraPosition.clone();
+      let targetGoal = pixelTarget.clone();
+      let isCameraMoving = false;
+      let flowVisible = true;
+      let wireVisible = true;
+
+      camera.position.copy(pixelCameraPosition);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+      });
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(viewer.clientWidth, viewer.clientHeight);
+      renderer.shadowMap.enabled = true;
+      viewer.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.enableRotate = true;
+      controls.enableZoom = true;
+      controls.enablePan = true;
+      controls.target.copy(pixelTarget);
+      controls.minDistance = 4.5;
+      controls.maxDistance = 35;
+      controls.maxPolarAngle = Math.PI;
+
+      controls.addEventListener("start", () => {
+        isCameraMoving = false;
+      });
+
+      scene.add(new THREE.AmbientLight(0xffffff, 1.45));
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+      keyLight.position.set(8, 14, 10);
+      keyLight.castShadow = true;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0x6aaeff, 1.0);
+      fillLight.position.set(-10, 6, -8);
+      scene.add(fillLight);
+
+      const grid = new THREE.GridHelper(24, 24, 0x365070, 0x223044);
+      grid.position.y = -2.05;
+      scene.add(grid);
+
+      const clickableObjects = [];
+      const labels = [];
+      const wires = [];
+      const signalDashes = [];
+
+      const layers = {
+        cesl: [],
+        retro: [],
+        halo: [],
+      };
+
+      function createMaterial(color, opacity = 1.0) {
+        return new THREE.MeshStandardMaterial({
+          color,
+          transparent: opacity < 1.0,
+          opacity,
+          roughness: 0.55,
+          metalness: 0.12,
+          depthWrite: opacity >= 1.0,
+        });
+      }
+
+      function addBox({
+        name,
+        x,
+        y,
+        z,
+        width,
+        height,
+        depth,
+        color,
+        opacity = 1.0,
+        clickable = true,
+      }) {
+        const geometry = new THREE.BoxGeometry(width, height, depth);
+        const material = createMaterial(color, opacity);
+        const mesh = new THREE.Mesh(geometry, material);
+
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData = { name };
+
+        scene.add(mesh);
+
+        if (clickable) {
+          clickableObjects.push(mesh);
+        }
+
+        return mesh;
+      }
+
+      function createInternalText(text, position, color = "#ffffff", scale = 1.0) {
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+
+        canvas.width = 1024;
+        canvas.height = 256;
+
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = color;
+        context.font = "bold 92px Arial";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+
+        context.shadowColor = "rgba(0, 0, 0, 0.90)";
+        context.shadowBlur = 10;
+        context.shadowOffsetX = 3;
+        context.shadowOffsetY = 3;
+
+        context.fillText(text, canvas.width / 2, canvas.height / 2);
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+
+        const material = new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          depthTest: false,
+        });
+
+        const sprite = new THREE.Sprite(material);
+        sprite.position.copy(position);
+        sprite.scale.set(scale * 3.0, scale * 0.75, 1);
+
+        scene.add(sprite);
+        labels.push(sprite);
+
+        return sprite;
+      }
+
+      function createOuterLabel(text, position, color = "#ffffff") {
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+
+        canvas.width = 1024;
+        canvas.height = 256;
+
+        context.fillStyle = "rgba(10, 15, 24, 0.45)";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+
+        context.strokeStyle = color;
+        context.lineWidth = 2;
+        context.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+
+        context.fillStyle = color;
+        context.font = "bold 76px Arial";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+
+        context.shadowColor = "rgba(0, 0, 0, 0.85)";
+        context.shadowBlur = 8;
+        context.shadowOffsetX = 2;
+        context.shadowOffsetY = 2;
+
+        context.fillText(text, canvas.width / 2, canvas.height / 2);
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+
+        const material = new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+        });
+
+        const sprite = new THREE.Sprite(material);
+        sprite.position.copy(position);
+
+        sprite.scale.set(1.10, 0.27, 1);
+
+        scene.add(sprite);
+        labels.push(sprite);
+
+        return sprite;
+      }
+
+      function tubeBetween(start, end, radius, color, opacity = 1.0) {
+        const startVector = new THREE.Vector3(...start);
+        const endVector = new THREE.Vector3(...end);
+        const direction = new THREE.Vector3().subVectors(endVector, startVector);
+        const length = direction.length();
+
+        const geometry = new THREE.CylinderGeometry(radius, radius, length, 12);
+        const material = createMaterial(color, opacity);
+        const tube = new THREE.Mesh(geometry, material);
+
+        tube.position.copy(startVector).add(endVector).multiplyScalar(0.5);
+        tube.quaternion.setFromUnitVectors(
+          new THREE.Vector3(0, 1, 0),
+          direction.normalize()
+        );
+
+        scene.add(tube);
+        wires.push(tube);
+
+        return tube;
+      }
+
+      function createSignalPath(points, phaseOffset = 0) {
+        const vectors = points.map((point) => new THREE.Vector3(...point));
+        const curve = new THREE.CatmullRomCurve3(vectors, false, "centripetal");
+
+        const wireGeometry = new THREE.TubeGeometry(curve, 80, 0.075, 10, false);
+
+        const wireMaterial = new THREE.MeshStandardMaterial({
+          color: 0x2ec4c7,
+          emissive: 0x0b4f52,
+          emissiveIntensity: 0.8,
+          roughness: 0.3,
+          metalness: 0.7,
+        });
+
+        const wire = new THREE.Mesh(wireGeometry, wireMaterial);
+        scene.add(wire);
+        wires.push(wire);
+
+        const dashGeometry = new THREE.TubeGeometry(curve, 18, 0.125, 10, false);
+
+        const dashMaterial = new THREE.MeshBasicMaterial({
+          color: 0xffdf4f,
+          transparent: true,
+          opacity: 0.95,
+        });
+
+        const dash = new THREE.Mesh(dashGeometry, dashMaterial);
+        dash.scale.set(0.10, 0.10, 0.10);
+        dash.visible = false;
+        scene.add(dash);
+
+        signalDashes.push({
+          curve,
+          dash,
+          phase: phaseOffset,
+          speed: 0.19,
+        });
+      }
+
+      function updateSignalFlow(time) {
+        signalDashes.forEach((item) => {
+          item.dash.visible = flowVisible && wireVisible;
+
+          if (!flowVisible || !wireVisible) {
+            return;
+          }
+
+          const t = (time * item.speed + item.phase) % 1.0;
+          const point = item.curve.getPointAt(t);
+          const tangent = item.curve.getTangentAt(t).normalize();
+
+          item.dash.position.copy(point);
+          item.dash.quaternion.setFromUnitVectors(
+            new THREE.Vector3(0, 1, 0),
+            tangent
+          );
+
+          const pulse = 0.58 + 0.42 * Math.sin(time * 8 + item.phase * 10);
+          item.dash.material.opacity = pulse;
+        });
+      }
+
+      addBox({
+        name: "Silicon substrate / p-well",
+        x: 0,
+        y: -1.0,
+        z: 0,
+        width: 16,
+        height: 2.0,
+        depth: 12,
+        color: 0xc9a36a,
+        opacity: 0.93,
+      });
+
+      addBox({
+        name: "Pinned Photodiode (PPD): photocharge storage",
+        x: -5.0,
+        y: 0.55,
+        z: 0.5,
+        width: 4.3,
+        height: 1.0,
+        depth: 4.5,
+        color: 0x3578c9,
+      });
+      createOuterLabel("PPD", new THREE.Vector3(-5.0, 1.62, 1.9), "#8ec5ff");
+
+      addBox({
+        name: "Transfer Gate (TG): PPD charge transfer to FD",
+        x: -2.45,
+        y: 1.35,
+        z: 0.5,
+        width: 0.7,
+        height: 0.45,
+        depth: 3.3,
+        color: 0x6f7782,
+      });
+      createOuterLabel("TG", new THREE.Vector3(-2.45, 1.98, 1.7), "#d6dce5");
+
+      addBox({
+        name: "Floating Diffusion (FD): charge-to-voltage node",
+        x: -0.9,
+        y: 0.75,
+        z: 0.5,
+        width: 1.9,
+        height: 0.9,
+        depth: 2.5,
+        color: 0xffc84a,
+      });
+      createOuterLabel("FD", new THREE.Vector3(-0.9, 1.74, 1.5), "#ffe08a");
+
+      addBox({
+        name: "Reset transistor (RST): FD reset path",
+        x: -0.9,
+        y: 1.3,
+        z: -3.5,
+        width: 2.5,
+        height: 0.55,
+        depth: 0.8,
+        color: 0xe78347,
+      });
+      createOuterLabel("RST", new THREE.Vector3(-0.9, 1.95, -4.1), "#ffbd91");
+
+      const sfBody = addBox({
+        name: "Source Follower NMOS: TCAD optimization target",
+        x: 3.35,
+        y: 0.8,
+        z: 0.5,
+        width: 3.8,
+        height: 1.45,
+        depth: 4.0,
+        color: 0x32b96a,
+        opacity: 0.20,
+      });
+
+      addBox({
+        name: "SF source: output node",
+        x: 1.92,
+        y: 0.83,
+        z: 0.5,
+        width: 0.65,
+        height: 0.95,
+        depth: 2.9,
+        color: 0x4e79a7,
+        opacity: 0.95,
+      });
+
+      addBox({
+        name: "SF drain: bias supply side",
+        x: 4.78,
+        y: 0.83,
+        z: 0.5,
+        width: 0.65,
+        height: 0.95,
+        depth: 2.9,
+        color: 0x4e79a7,
+        opacity: 0.95,
+      });
+
+      addBox({
+        name: "SF channel: TCAD optimization region",
+        x: 3.35,
+        y: 1.18,
+        z: 0.5,
+        width: 1.65,
+        height: 0.16,
+        depth: 2.9,
+        color: 0x9cffb6,
+        opacity: 0.92,
+        clickable: false,
+      });
+
+      addBox({
+        name: "SF gate oxide: fixed gate oxide",
+        x: 3.35,
+        y: 1.46,
+        z: 0.5,
+        width: 1.15,
+        height: 0.10,
+        depth: 2.95,
+        color: 0x80d6ff,
+        opacity: 0.78,
+        clickable: false,
+      });
+
+      addBox({
+        name: "SF gate: connected to Floating Diffusion",
+        x: 3.35,
+        y: 1.72,
+        z: 0.5,
+        width: 1.15,
+        height: 0.42,
+        depth: 2.95,
+        color: 0x4f5663,
+        opacity: 0.98,
+      });
+
+      createOuterLabel(
+        "SF NMOS",
+        new THREE.Vector3(3.35, 2.28, 2.05),
+        "#87f5b0"
+      );
+
+      createInternalText(
+        "n+ Source",
+        new THREE.Vector3(1.85, 0.58, 2.20),
+        "#8ec5ff",
+        0.82
+      );
+
+      createInternalText(
+        "n+ Drain",
+        new THREE.Vector3(4.85, 0.58, 2.20),
+        "#8ec5ff",
+        0.82
+      );
+
+      createInternalText(
+        "p-body",
+        new THREE.Vector3(3.35, -0.62, 2.20),
+        "#f2d29b",
+        0.72
+      );
+
+      createInternalText(
+        "Channel",
+        new THREE.Vector3(3.35, 1.24, 2.20),
+        "#a8ffc0",
+        0.76
+      );
+
+      createInternalText(
+        "Gate",
+        new THREE.Vector3(3.35, 1.94, 2.20),
+        "#e1e7ef",
+        0.70
+      );
+
+      addBox({
+        name: "Row Select transistor (RS): row readout selection",
+        x: 6.6,
+        y: 1.3,
+        z: 0.5,
+        width: 1.4,
+        height: 0.55,
+        depth: 3.2,
+        color: 0x9d6bd3,
+      });
+      createOuterLabel("RS", new THREE.Vector3(6.6, 1.96, 1.85), "#d6b6ff");
+
+      addBox({
+        name: "Column readout line",
+        x: 8.0,
+        y: 0.85,
+        z: 0.5,
+        width: 0.35,
+        height: 0.35,
+        depth: 9.5,
+        color: 0xebeff5,
+      });
+      createOuterLabel("Column", new THREE.Vector3(8.0, 1.64, 3.15), "#ffffff");
+
+      tubeBetween([-4.0, 1.18, 0.5], [-2.8, 1.55, 0.5], 0.10, 0x1f8b8d);
+      tubeBetween([-2.10, 1.55, 0.5], [-1.85, 1.15, 0.5], 0.10, 0x1f8b8d);
+
+      createSignalPath(
+        [
+          [-4.0, 1.18, 0.5],
+          [-2.8, 1.55, 0.5],
+          [-2.1, 1.55, 0.5],
+          [-1.85, 1.15, 0.5],
+        ],
+        0.00
+      );
+
+      tubeBetween([-0.15, 1.18, 0.5], [1.25, 2.25, 0.5], 0.10, 0x1f8b8d);
+      tubeBetween([1.25, 2.25, 0.5], [3.35, 2.25, 0.5], 0.10, 0x1f8b8d);
+      tubeBetween([3.35, 2.25, 0.5], [3.35, 1.96, 0.5], 0.10, 0x1f8b8d);
+
+      createSignalPath(
+        [
+          [-0.15, 1.18, 0.5],
+          [1.25, 2.25, 0.5],
+          [3.35, 2.25, 0.5],
+          [3.35, 1.96, 0.5],
+        ],
+        0.22
+      );
+
+      tubeBetween([1.92, 1.20, 0.5], [5.45, 2.15, 0.5], 0.10, 0x1f8b8d);
+      tubeBetween([5.45, 2.15, 0.5], [6.6, 1.75, 0.5], 0.10, 0x1f8b8d);
+      tubeBetween([7.25, 1.55, 0.5], [8.0, 1.25, 0.5], 0.10, 0x1f8b8d);
+
+      createSignalPath(
+        [
+          [1.92, 1.20, 0.5],
+          [5.45, 2.15, 0.5],
+          [6.6, 1.75, 0.5],
+          [7.25, 1.55, 0.5],
+          [8.0, 1.25, 0.5],
+        ],
+        0.44
+      );
+
+      tubeBetween([-0.9, 1.62, -3.1], [-0.9, 1.35, -0.55], 0.08, 0xd77a42, 0.85);
+
+      const retrograde = addBox({
+        name: "Retrograde p-type buried peak under SF channel",
+        x: 3.35,
+        y: -0.15,
+        z: 0.5,
+        width: 2.8,
+        height: 0.38,
+        depth: 2.8,
+        color: 0xd94e55,
+        opacity: 0.72,
+        clickable: false,
+      });
+      layers.retro.push(retrograde);
+
+      const retroText = createInternalText(
+        "Retrograde p+",
+        new THREE.Vector3(3.35, -0.02, 2.22),
+        "#ff9da2",
+        0.82
+      );
+      layers.retro.push(retroText);
+
+      const sourceHalo = addBox({
+        name: "Source-side asymmetric halo",
+        x: 1.75,
+        y: 0.55,
+        z: 0.5,
+        width: 0.45,
+        height: 1.3,
+        depth: 2.9,
+        color: 0xb47bc3,
+        opacity: 0.72,
+        clickable: false,
+      });
+      layers.halo.push(sourceHalo);
+
+      const sourceHaloText = createInternalText(
+        "Source halo",
+        new THREE.Vector3(1.72, 1.45, 2.18),
+        "#e2b6ed",
+        0.68
+      );
+      layers.halo.push(sourceHaloText);
+
+      const drainHalo = addBox({
+        name: "Drain-side reduced halo",
+        x: 4.95,
+        y: 0.55,
+        z: 0.5,
+        width: 0.28,
+        height: 1.15,
+        depth: 2.7,
+        color: 0xb47bc3,
+        opacity: 0.64,
+        clickable: false,
+      });
+      layers.halo.push(drainHalo);
+
+      const drainHaloText = createInternalText(
+        "Drain halo",
+        new THREE.Vector3(4.95, 1.37, 2.18),
+        "#e2b6ed",
+        0.64
+      );
+      layers.halo.push(drainHaloText);
+
+      const cesl = addBox({
+        name: "Tensile CESL: channel stress engineering layer",
+        x: 3.35,
+        y: 2.75,
+        z: 0.5,
+        width: 5.0,
+        height: 0.35,
+        depth: 5.4,
+        color: 0x44d47a,
+        opacity: 0.48,
+        clickable: false,
+      });
+      layers.cesl.push(cesl);
+
+      const ceslText = createInternalText(
+        "Tensile CESL",
+        new THREE.Vector3(3.35, 3.35, 0.5),
+        "#86f7ad",
+        0.84
+      );
+      layers.cesl.push(ceslText);
+
+      const sfEdges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(3.85, 1.55, 4.05)),
+        new THREE.LineBasicMaterial({ color: 0xa5ffd0 })
+      );
+      sfEdges.position.copy(sfBody.position);
+      scene.add(sfEdges);
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+
+      function onPointerMove(event) {
+        const rect = renderer.domElement.getBoundingClientRect();
+
+        pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointer, camera);
+
+        const intersects = raycaster.intersectObjects(clickableObjects, false);
+
+        if (intersects.length > 0) {
+          tooltip.style.display = "block";
+          tooltip.textContent = intersects[0].object.userData.name;
+          tooltip.style.left = `${event.clientX + 12}px`;
+          tooltip.style.top = `${event.clientY + 12}px`;
+          renderer.domElement.style.cursor = "pointer";
+        } else {
+          tooltip.style.display = "none";
+          renderer.domElement.style.cursor = "grab";
+        }
+      }
+
+      renderer.domElement.addEventListener("pointermove", onPointerMove);
+
+      document.getElementById("toggleCesl").addEventListener("change", (event) => {
+        layers.cesl.forEach((object) => {
+          object.visible = event.target.checked;
+        });
+      });
+
+      document.getElementById("toggleRetro").addEventListener("change", (event) => {
+        layers.retro.forEach((object) => {
+          object.visible = event.target.checked;
+        });
+      });
+
+      document.getElementById("toggleHalo").addEventListener("change", (event) => {
+        layers.halo.forEach((object) => {
+          object.visible = event.target.checked;
+        });
+      });
+
+      document.getElementById("toggleLabels").addEventListener("change", (event) => {
+        labels.forEach((label) => {
+          label.visible = event.target.checked;
+        });
+      });
+
+      document.getElementById("toggleWire").addEventListener("change", (event) => {
+        wireVisible = event.target.checked;
+
+        wires.forEach((wire) => {
+          wire.visible = wireVisible;
+        });
+
+        if (!wireVisible) {
+          signalDashes.forEach((item) => {
+            item.dash.visible = false;
+          });
+        }
+      });
+
+      document.getElementById("toggleFlow").addEventListener("change", (event) => {
+        flowVisible = event.target.checked;
+      });
+
+      document.getElementById("focusSf").addEventListener("click", () => {
+        cameraGoal = sfCameraPosition.clone();
+        targetGoal = sfTarget.clone();
+        isCameraMoving = true;
+      });
+
+      document.getElementById("resetView").addEventListener("click", () => {
+        cameraGoal = pixelCameraPosition.clone();
+        targetGoal = pixelTarget.clone();
+        isCameraMoving = true;
+      });
+
+      function resizeRenderer() {
+        const width = viewer.clientWidth;
+        const height = viewer.clientHeight;
+
+        if (width <= 0 || height <= 0) {
+          return;
+        }
+
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+      }
+
+      window.addEventListener("resize", resizeRenderer);
+
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+
+        if (isCameraMoving) {
+          camera.position.lerp(cameraGoal, 0.10);
+          controls.target.lerp(targetGoal, 0.10);
+
+          const cameraDistance = camera.position.distanceTo(cameraGoal);
+          const targetDistance = controls.target.distanceTo(targetGoal);
+
+          if (cameraDistance < 0.035 && targetDistance < 0.035) {
+            camera.position.copy(cameraGoal);
+            controls.target.copy(targetGoal);
+            isCameraMoving = false;
+          }
+        }
+
+        updateSignalFlow(clock.getElapsedTime());
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      resizeRenderer();
+      animate();
+    } catch (error) {
+      console.error(error);
+
+      errorBox.style.display = "block";
+      errorBox.textContent =
+        "Three.js 3D viewer loading error:\n\n" +
+        error.message +
+        "\n\nCheck internet connection and CDN access.";
+    }
+  </script>
+</body>
+</html>

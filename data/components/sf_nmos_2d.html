@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D CIS SF NMOS Structure Viewer</title>
+
+  <style>
+    :root {
+      --bg: #0e1117;
+      --panel: #151d2b;
+      --panel2: #1c2738;
+      --line: #405775;
+      --text: #f4f7fb;
+      --muted: #aab7cb;
+      --green: #7bf0a5;
+      --cyan: #6feaf3;
+      --source: #4e79a7;
+      --body: #c48787;
+      --silicon: #cfaa73;
+      --retro: #dc5b5b;
+      --halo: #b47ac9;
+      --oxide: #8ed6ff;
+      --gate: #596473;
+      --cesl: #47bd72;
+      --emax: #ff644c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    #app {
+      width: 100%;
+      height: 100%;
+      padding: 12px;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 10px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 13px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel);
+    }
+
+    .header h2 {
+      margin: 0 0 4px;
+      color: #a5fac2;
+      font-size: 17px;
+    }
+
+    .header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 7px;
+    }
+
+    button {
+      padding: 8px 10px;
+      border: 1px solid #4b668a;
+      border-radius: 7px;
+      background: #1b293c;
+      color: #d7e3f2;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.active {
+      border-color: #63e993;
+      background: #24563a;
+      color: #e1ffeb;
+    }
+
+    .layout {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 245px;
+      gap: 10px;
+    }
+
+    .viewer,
+    .sidebar {
+      min-height: 0;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--panel);
+    }
+
+    .viewer {
+      position: relative;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      min-height: 520px;
+      display: block;
+      background:
+        radial-gradient(circle at 50% 10%, rgba(56, 94, 132, 0.20), transparent 40%),
+        linear-gradient(180deg, #111a29, #0d121d);
+    }
+
+    .sidebar {
+      padding: 12px;
+      overflow-y: auto;
+    }
+
+    .sidebar h3 {
+      margin: 0 0 9px;
+      color: #ffffff;
+      font-size: 12px;
+    }
+
+    .divider {
+      height: 1px;
+      margin: 12px 0;
+      background: rgba(135, 165, 205, 0.28);
+    }
+
+    .toggle {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 9px 0;
+      color: #d4ddea;
+      font-size: 11px;
+    }
+
+    input {
+      accent-color: #63e993;
+      cursor: pointer;
+    }
+
+    .card {
+      margin: 8px 0;
+      padding: 9px;
+      border: 1px solid rgba(132, 169, 215, 0.26);
+      border-radius: 8px;
+      background: var(--panel2);
+      color: #dae4f1;
+      font-size: 10.5px;
+      line-height: 1.45;
+    }
+
+    .card b {
+      color: #9cf9ba;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 7px 0;
+      color: #d5deeb;
+      font-size: 10px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      border-radius: 2px;
+    }
+
+    .label {
+      fill: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+
+    .small {
+      fill: #cbd8e9;
+      font-size: 12px;
+      text-anchor: middle;
+    }
+
+    .annotation {
+      fill: #d6e1f0;
+      font-size: 12px;
+    }
+
+    .feature {
+      transition: opacity 0.18s ease;
+    }
+
+    .hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .pulse {
+      animation: pulse 1.8s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%,
+      100% {
+        opacity: 0.32;
+      }
+
+      50% {
+        opacity: 0.95;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        display: none;
+      }
+
+      .header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <div class="header">
+      <div>
+        <h2>SF NMOS — 2D Device Cross-section</h2>
+        <p id="viewerSubtitle">
+          Baseline B00과 선택된 candidate의 retrograde / halo / CESL 구조 차이를 표시합니다.
+        </p>
+      </div>
+
+      <div class="tabs">
+        <button id="baselineButton" class="active">Baseline B00</button>
+
+        <button id="candidateButton">
+          <span id="candidateRunLabel">Candidate H01</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="viewer">
+        <svg
+          viewBox="0 0 1000 620"
+          aria-label="SF NMOS 2D conceptual cross-section"
+        >
+          <defs>
+            <linearGradient id="siliconGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#dfc090"></stop>
+              <stop offset="100%" stop-color="#b98d59"></stop>
+            </linearGradient>
+
+            <linearGradient id="pwellGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#dfa1a1"></stop>
+              <stop offset="100%" stop-color="#ae6365"></stop>
+            </linearGradient>
+
+            <radialGradient id="emaxGradient">
+              <stop offset="0%" stop-color="#fff49b"></stop>
+              <stop offset="35%" stop-color="#ff8e4c" stop-opacity="0.9"></stop>
+              <stop offset="100%" stop-color="#ff5148" stop-opacity="0"></stop>
+            </radialGradient>
+
+            <marker
+              id="cyanArrow"
+              markerWidth="10"
+              markerHeight="10"
+              refX="9"
+              refY="3"
+              orient="auto"
+            >
+              <path d="M0,0 L0,6 L9,3 z" fill="#6feaf3"></path>
+            </marker>
+
+            <marker
+              id="goldArrow"
+              markerWidth="10"
+              markerHeight="10"
+              refX="9"
+              refY="3"
+              orient="auto"
+            >
+              <path d="M0,0 L0,6 L9,3 z" fill="#f4c967"></path>
+            </marker>
+
+            <marker
+              id="redArrow"
+              markerWidth="10"
+              markerHeight="10"
+              refX="9"
+              refY="3"
+              orient="auto"
+            >
+              <path d="M0,0 L0,6 L9,3 z" fill="#ff644c"></path>
+            </marker>
+
+            <marker
+              id="greenArrow"
+              markerWidth="10"
+              markerHeight="10"
+              refX="9"
+              refY="3"
+              orient="auto"
+            >
+              <path d="M0,0 L0,6 L9,3 z" fill="#9cf9ba"></path>
+            </marker>
+          </defs>
+
+          <g opacity="0.30">
+            <line x1="65" y1="560" x2="915" y2="560" stroke="#54708f"></line>
+            <line x1="100" y1="575" x2="250" y2="575" stroke="#31445d"></line>
+            <line x1="300" y1="575" x2="450" y2="575" stroke="#31445d"></line>
+            <line x1="500" y1="575" x2="650" y2="575" stroke="#31445d"></line>
+            <line x1="700" y1="575" x2="850" y2="575" stroke="#31445d"></line>
+          </g>
+
+          <g id="baseStructure">
+            <rect
+              x="90"
+              y="265"
+              width="720"
+              height="245"
+              rx="5"
+              fill="url(#siliconGradient)"
+              stroke="#f0d3aa"
+              stroke-width="2"
+            ></rect>
+
+            <rect
+              x="90"
+              y="430"
+              width="720"
+              height="80"
+              fill="url(#pwellGradient)"
+              opacity="0.95"
+            ></rect>
+
+            <text x="450" y="478" class="label" fill="#4b2025">
+              p-well / body
+            </text>
+
+            <rect
+              x="120"
+              y="337"
+              width="140"
+              height="118"
+              rx="4"
+              fill="#4e79a7"
+              stroke="#90b8e4"
+              stroke-width="2"
+            ></rect>
+
+            <rect
+              x="640"
+              y="337"
+              width="140"
+              height="118"
+              rx="4"
+              fill="#4e79a7"
+              stroke="#90b8e4"
+              stroke-width="2"
+            ></rect>
+
+            <text x="190" y="402" class="label">n+ Source</text>
+            <text x="710" y="402" class="label">n+ Drain</text>
+
+            <rect
+              x="300"
+              y="325"
+              width="300"
+              height="13"
+              rx="3"
+              fill="#9de5ae"
+            ></rect>
+
+            <rect
+              x="300"
+              y="329"
+              width="300"
+              height="6"
+              rx="3"
+              fill="#61e1e7"
+            ></rect>
+
+            <text x="450" y="365" class="small" fill="#155661">
+              Channel / inversion layer
+            </text>
+
+            <rect
+              x="300"
+              y="300"
+              width="300"
+              height="25"
+              rx="2"
+              fill="#8ed6ff"
+              stroke="#d1f1ff"
+              stroke-width="1.2"
+            ></rect>
+
+            <text x="450" y="317" class="small" fill="#0e4d6f">
+              Gate oxide
+            </text>
+
+            <rect
+              x="300"
+              y="195"
+              width="300"
+              height="105"
+              rx="5"
+              fill="#596473"
+              stroke="#b7c2d0"
+              stroke-width="2"
+            ></rect>
+
+            <text x="450" y="246" class="label">
+              <tspan x="450" dy="0">SF Gate</tspan>
+              <tspan x="450" dy="20" font-size="12">(FD input)</tspan>
+            </text>
+
+            <line
+              x1="450"
+              y1="115"
+              x2="450"
+              y2="193"
+              stroke="#f4c967"
+              stroke-width="2.5"
+              marker-end="url(#goldArrow)"
+            ></line>
+
+            <text x="450" y="98" class="small" fill="#f5d981">
+              Floating Diffusion voltage
+            </text>
+
+            <g id="currentLayer">
+              <line
+                x1="325"
+                y1="332"
+                x2="570"
+                y2="332"
+                stroke="#6feaf3"
+                stroke-width="3"
+                stroke-dasharray="10 6"
+                marker-end="url(#cyanArrow)"
+              ></line>
+
+              <text x="450" y="281" class="small" fill="#75f0f8">
+                electron transport
+              </text>
+            </g>
+
+            <line
+              x1="300"
+              y1="140"
+              x2="600"
+              y2="140"
+              stroke="#b8c6d7"
+              stroke-width="1.4"
+            ></line>
+
+            <line
+              x1="300"
+              y1="133"
+              x2="300"
+              y2="147"
+              stroke="#b8c6d7"
+              stroke-width="1.4"
+            ></line>
+
+            <line
+              x1="600"
+              y1="133"
+              x2="600"
+              y2="147"
+              stroke="#b8c6d7"
+              stroke-width="1.4"
+            ></line>
+
+            <text x="450" y="128" class="small">Lg (conceptual)</text>
+          </g>
+
+          <g id="retroLayer" class="feature hidden">
+            <ellipse
+              cx="450"
+              cy="407"
+              rx="155"
+              ry="28"
+              fill="#dc5b5b"
+              stroke="#ffaaa4"
+              stroke-width="1.5"
+            ></ellipse>
+
+            <text x="450" y="412" class="label" font-size="13">
+              Retrograde p-type buried peak
+            </text>
+          </g>
+
+          <g id="haloLayer" class="feature hidden">
+            <ellipse
+              cx="288"
+              cy="382"
+              rx="32"
+              ry="75"
+              fill="#b47ac9"
+              stroke="#e2bdf0"
+              stroke-width="1.5"
+            ></ellipse>
+
+            <ellipse
+              cx="612"
+              cy="386"
+              rx="22"
+              ry="60"
+              fill="#b47ac9"
+              stroke="#e2bdf0"
+              stroke-width="1.5"
+            ></ellipse>
+
+            <line
+              x1="258"
+              y1="435"
+              x2="210"
+              y2="468"
+              stroke="#e1b5ed"
+              stroke-width="1.4"
+            ></line>
+
+            <text x="125" y="485" class="annotation" fill="#edc9f6">
+              Source-side halo
+            </text>
+
+            <line
+              x1="632"
+              y1="438"
+              x2="686"
+              y2="468"
+              stroke="#e1b5ed"
+              stroke-width="1.4"
+            ></line>
+
+            <text x="645" y="485" class="annotation" fill="#edc9f6">
+              Reduced drain-side halo
+            </text>
+          </g>
+
+          <g id="fieldLayer" class="feature hidden">
+            <circle
+              cx="608"
+              cy="330"
+              r="44"
+              fill="url(#emaxGradient)"
+              class="pulse"
+            ></circle>
+
+            <line
+              x1="640"
+              y1="300"
+              x2="735"
+              y2="175"
+              stroke="#ff644c"
+              stroke-width="2"
+              marker-end="url(#redArrow)"
+            ></line>
+
+            <text x="747" y="154" class="annotation" fill="#ff9c90">
+              Emax monitor
+            </text>
+
+            <text x="747" y="171" class="annotation" fill="#ff9c90">
+              (drain-side)
+            </text>
+          </g>
+
+          <g id="ceslLayer" class="feature hidden">
+            <rect
+              x="100"
+              y="60"
+              width="700"
+              height="30"
+              rx="5"
+              fill="#47bd72"
+              stroke="#a8f4c1"
+              stroke-width="1.3"
+            ></rect>
+
+            <text x="450" y="80" class="label" font-size="13">
+              Tensile CESL
+            </text>
+
+            <line
+              x1="335"
+              y1="75"
+              x2="205"
+              y2="75"
+              stroke="#ccffe0"
+              stroke-width="2"
+              marker-end="url(#greenArrow)"
+            ></line>
+
+            <line
+              x1="565"
+              y1="75"
+              x2="695"
+              y2="75"
+              stroke="#ccffe0"
+              stroke-width="2"
+              marker-end="url(#greenArrow)"
+            ></line>
+
+            <line
+              x1="450"
+              y1="92"
+              x2="450"
+              y2="175"
+              stroke="#9cf9ba"
+              stroke-width="1.8"
+              marker-end="url(#greenArrow)"
+            ></line>
+
+            <text id="sigmaSvgLabel" x="470" y="130" class="annotation" fill="#b5ffcd">
+              σxx transfer
+            </text>
+          </g>
+
+          <g id="baselineBadge">
+            <rect
+              x="830"
+              y="345"
+              width="140"
+              height="105"
+              rx="8"
+              fill="#1b2939"
+              stroke="#6b83a5"
+              stroke-width="1.4"
+            ></rect>
+
+            <text x="900" y="373" class="label" font-size="12">
+              Baseline B00
+            </text>
+
+            <text x="900" y="398" class="small">
+              Conventional p-well
+            </text>
+
+            <text x="900" y="420" class="small">
+              No halo / no CESL
+            </text>
+          </g>
+
+          <g id="candidateBadge" class="feature hidden">
+            <rect
+              x="830"
+              y="335"
+              width="140"
+              height="130"
+              rx="8"
+              fill="#1b3327"
+              stroke="#67dc92"
+              stroke-width="1.4"
+            ></rect>
+
+            <text
+              id="candidateBadgeRun"
+              x="900"
+              y="362"
+              class="label"
+              font-size="12"
+            >
+              Candidate H01
+            </text>
+
+            <text
+              id="candidateBadgeRetro"
+              x="900"
+              y="388"
+              class="small"
+            >
+              Retrograde: ON
+            </text>
+
+            <text
+              id="candidateBadgeHalo"
+              x="900"
+              y="410"
+              class="small"
+            >
+              D/S halo ratio: 0.60
+            </text>
+
+            <text
+              id="candidateBadgeCesl"
+              x="900"
+              y="432"
+              class="small"
+            >
+              CESL: OFF
+            </text>
+
+            <text
+              id="candidateBadgeFocus"
+              x="900"
+              y="454"
+              class="small"
+            >
+              Focus: SCE control
+            </text>
+          </g>
+
+          <text x="450" y="540" class="small" fill="#95a7c0">
+            Conceptual visualization — replace with Sentaurus material, net-doping, stress, and electric-field output later.
+          </text>
+        </svg>
+      </div>
+
+      <aside class="sidebar">
+        <h3>View Controls</h3>
+
+        <label class="toggle">
+          <span>Retrograde well</span>
+          <input id="retroToggle" type="checkbox" checked />
+        </label>
+
+        <label class="toggle">
+          <span>Asymmetric halo</span>
+          <input id="haloToggle" type="checkbox" checked />
+        </label>
+
+        <label class="toggle">
+          <span>Drain-side Emax</span>
+          <input id="fieldToggle" type="checkbox" checked />
+        </label>
+
+        <label class="toggle">
+          <span>Tensile CESL</span>
+          <input id="ceslToggle" type="checkbox" />
+        </label>
+
+        <label class="toggle">
+          <span>Electron current path</span>
+          <input id="currentToggle" type="checkbox" checked />
+        </label>
+
+        <div class="divider"></div>
+
+        <h3 id="candidateSideTitle">Candidate H01</h3>
+
+        <div class="card">
+          <b>Retrograde well</b><br />
+          <span id="retroDoseText">Dose: 2.00e13 cm⁻²</span><br />
+          <span id="retroEnergyText">Energy: 60 keV</span>
+        </div>
+
+        <div class="card">
+          <b>Asymmetric halo</b><br />
+          <span id="haloSourceText">Source: 1.00e13 cm⁻²</span><br />
+          <span id="haloDrainText">Drain: 6.00e12 cm⁻²</span><br />
+          <span id="haloRatioText">Drain/Source: 0.60</span>
+        </div>
+
+        <div class="card">
+          <b>CESL condition</b><br />
+          <span id="ceslConditionText">H01: 0.00 GPa / 0 nm</span><br />
+          <span id="stressText">σxx: 0.00 GPa</span><br />
+          CESL toggle는 선택된 candidate의 actual condition을 반영합니다.
+        </div>
+
+        <div class="card">
+          <b>Selected candidate description</b><br />
+          <span id="candidateDescription">
+            Retrograde plus minimum asymmetric halo
+          </span><br /><br />
+          <span id="emaxText">Emax: 0.00 MV/cm</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <h3>Physical Interpretation</h3>
+
+        <div class="card">
+          <b>Retrograde</b><br />
+          Surface doping과 buried peak 분포 변화가 μeff, gm, VTH, DIBL, Ioff에 미치는 영향을 확인합니다.
+        </div>
+
+        <div class="card">
+          <b>Asymmetric halo</b><br />
+          Source barrier 유지와 drain-side field control의 균형을 통해 DIBL, SS, Ioff, Emax를 평가합니다.
+        </div>
+
+        <div class="card">
+          <b>Tensile CESL</b><br />
+          CESL이 적용된 candidate에서는 σxx 전달과 μeff, gm, gm/ID, ASF 변화를 별도로 평가합니다.
+        </div>
+
+        <div class="divider"></div>
+
+        <h3>Legend</h3>
+
+        <div class="legend">
+          <span class="dot" style="background:#4e79a7;"></span>
+          n+ source / drain
+        </div>
+
+        <div class="legend">
+          <span class="dot" style="background:#c48787;"></span>
+          p-well / body
+        </div>
+
+        <div class="legend">
+          <span class="dot" style="background:#dc5b5b;"></span>
+          Retrograde buried peak
+        </div>
+
+        <div class="legend">
+          <span class="dot" style="background:#b47ac9;"></span>
+          Asymmetric halo
+        </div>
+
+        <div class="legend">
+          <span class="dot" style="background:#61e1e7;"></span>
+          Inversion layer
+        </div>
+
+        <div class="legend">
+          <span class="dot" style="background:#47bd72;"></span>
+          Tensile CESL
+        </div>
+
+        <div class="legend">
+          <span class="dot" style="background:#ff644c;"></span>
+          Emax region
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const VIEWER_DATA = __VIEWER_DATA__;
+
+    const baselineButton = document.getElementById("baselineButton");
+    const candidateButton = document.getElementById("candidateButton");
+
+    const retroLayer = document.getElementById("retroLayer");
+    const haloLayer = document.getElementById("haloLayer");
+    const fieldLayer = document.getElementById("fieldLayer");
+    const ceslLayer = document.getElementById("ceslLayer");
+    const currentLayer = document.getElementById("currentLayer");
+
+    const baselineBadge = document.getElementById("baselineBadge");
+    const candidateBadge = document.getElementById("candidateBadge");
+
+    const retroToggle = document.getElementById("retroToggle");
+    const haloToggle = document.getElementById("haloToggle");
+    const fieldToggle = document.getElementById("fieldToggle");
+    const ceslToggle = document.getElementById("ceslToggle");
+    const currentToggle = document.getElementById("currentToggle");
+
+    function setVisible(element, visible) {
+      element.classList.toggle("hidden", !visible);
+    }
+
+    function setText(id, text) {
+      const element = document.getElementById(id);
+
+      if (element) {
+        element.textContent = text;
+      }
+    }
+
+    function sci(value) {
+      if (!Number.isFinite(value) || value <= 0) {
+        return "OFF";
+      }
+
+      return value.toExponential(2);
+    }
+
+    function hasRetrograde() {
+      return Number(VIEWER_DATA.retro_dose_cm2) > 0;
+    }
+
+    function hasHalo() {
+      return Number(VIEWER_DATA.halo_source_cm2) > 0;
+    }
+
+    function hasCesl() {
+      return Number(VIEWER_DATA.cesl_stress_GPa) > 0;
+    }
+
+    function updateCandidateText() {
+      const runId = VIEWER_DATA.run_id || "H01";
+      const stage = VIEWER_DATA.stage || "Candidate";
+      const retro = hasRetrograde();
+      const halo = hasHalo();
+      const cesl = hasCesl();
+
+      setText("candidateRunLabel", `Candidate ${runId}`);
+      setText("candidateSideTitle", `Candidate ${runId}`);
+      setText(
+        "viewerSubtitle",
+        `Baseline B00과 Candidate ${runId}의 retrograde / halo / CESL 구조 차이를 표시합니다.`
+      );
+
+      setText("candidateBadgeRun", `Candidate ${runId}`);
+      setText("candidateBadgeRetro", `Retrograde: ${retro ? "ON" : "OFF"}`);
+      setText(
+        "candidateBadgeHalo",
+        `D/S halo ratio: ${Number(VIEWER_DATA.halo_ratio || 0).toFixed(2)}`
+      );
+      setText(
+        "candidateBadgeCesl",
+        cesl
+          ? `CESL: ${Number(VIEWER_DATA.cesl_stress_GPa).toFixed(2)} GPa`
+          : "CESL: OFF"
+      );
+      setText(
+        "candidateBadgeFocus",
+        cesl ? "Focus: stress + SCE" : "Focus: SCE control"
+      );
+
+      setText(
+        "retroDoseText",
+        `Dose: ${sci(Number(VIEWER_DATA.retro_dose_cm2))} cm⁻²`
+      );
+      setText(
+        "retroEnergyText",
+        `Energy: ${Number(VIEWER_DATA.retro_energy_keV || 0).toFixed(0)} keV`
+      );
+      setText(
+        "haloSourceText",
+        `Source: ${sci(Number(VIEWER_DATA.halo_source_cm2))} cm⁻²`
+      );
+      setText(
+        "haloDrainText",
+        `Drain: ${sci(Number(VIEWER_DATA.halo_drain_cm2))} cm⁻²`
+      );
+      setText(
+        "haloRatioText",
+        `Drain/Source: ${Number(VIEWER_DATA.halo_ratio || 0).toFixed(2)}`
+      );
+      setText(
+        "ceslConditionText",
+        `${runId}: ${Number(VIEWER_DATA.cesl_stress_GPa || 0).toFixed(2)} GPa / ${Number(VIEWER_DATA.cesl_thickness_nm || 0).toFixed(0)} nm`
+      );
+      setText(
+        "stressText",
+        `σxx: ${Number(VIEWER_DATA.sigma_xx_channel_GPa || 0).toFixed(2)} GPa`
+      );
+      setText(
+        "sigmaSvgLabel",
+        `σxx = ${Number(VIEWER_DATA.sigma_xx_channel_GPa || 0).toFixed(2)} GPa`
+      );
+      setText(
+        "emaxText",
+        `Emax: ${Number(VIEWER_DATA.Emax_MVcm || 0).toFixed(2)} MV/cm`
+      );
+      setText(
+        "candidateDescription",
+        VIEWER_DATA.description || `${stage} candidate`
+      );
+
+      retroToggle.checked = retro;
+      haloToggle.checked = halo;
+      fieldToggle.checked = halo;
+      ceslToggle.checked = cesl;
+    }
+
+    function updateCandidateFeatures() {
+      setVisible(retroLayer, hasRetrograde() && retroToggle.checked);
+      setVisible(haloLayer, hasHalo() && haloToggle.checked);
+      setVisible(fieldLayer, hasHalo() && fieldToggle.checked);
+      setVisible(ceslLayer, hasCesl() && ceslToggle.checked);
+    }
+
+    function baselineMode() {
+      baselineButton.classList.add("active");
+      candidateButton.classList.remove("active");
+
+      setVisible(retroLayer, false);
+      setVisible(haloLayer, false);
+      setVisible(fieldLayer, false);
+      setVisible(ceslLayer, false);
+
+      setVisible(baselineBadge, true);
+      setVisible(candidateBadge, false);
+
+      retroToggle.checked = false;
+      haloToggle.checked = false;
+      fieldToggle.checked = false;
+      ceslToggle.checked = false;
+
+      retroToggle.disabled = true;
+      haloToggle.disabled = true;
+      fieldToggle.disabled = true;
+      ceslToggle.disabled = true;
+    }
+
+    function candidateMode() {
+      baselineButton.classList.remove("active");
+      candidateButton.classList.add("active");
+
+      retroToggle.disabled = false;
+      haloToggle.disabled = false;
+      fieldToggle.disabled = false;
+      ceslToggle.disabled = false;
+
+      updateCandidateText();
+      updateCandidateFeatures();
+
+      setVisible(baselineBadge, false);
+      setVisible(candidateBadge, true);
+    }
+
+    baselineButton.addEventListener("click", baselineMode);
+    candidateButton.addEventListener("click", candidateMode);
+
+    retroToggle.addEventListener("change", updateCandidateFeatures);
+    haloToggle.addEventListener("change", updateCandidateFeatures);
+    fieldToggle.addEventListener("change", updateCandidateFeatures);
+    ceslToggle.addEventListener("change", updateCandidateFeatures);
+
+    currentToggle.addEventListener("change", () => {
+      setVisible(currentLayer, currentToggle.checked);
+    });
+
+    updateCandidateText();
+    baselineMode();
+  </script>
+</body>
+</html>

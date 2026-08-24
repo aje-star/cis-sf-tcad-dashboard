@@ -1,0 +1,7 @@
+run_id,stage,description,retro_dose_cm2,retro_energy_keV,halo_source_cm2,halo_drain_cm2,cesl_stress_GPa,cesl_thickness_nm,sigma_xx_channel_GPa,sigma_yy_channel_GPa,sigma_zz_channel_GPa,Vd_V,Vb_V,T_K,Vgop_V,Vth_V,Ioff_Aum,DIBL_mVV,SS_mVdec,Idop_uAum,gmop_uSum,gmId_Vinv,mu_eff_cm2Vs,Asf,Cgs_fFum,Cgd_fFum,Cfd_eff_fFum,CG_proxy,Emax_MVcm
+B00,Baseline,Conventional 2D SF stress-free baseline,0,0,0,0,0.00,0,0.00,0.00,0.00,1.8,0.0,300,0.85,0.52,0.012,78,77,12.4,160,12.9,285,0.890,0.43,0.15,1.68,0.530,1.85
+R01,Retrograde,Retrograde well only,2.0e13,60,0,0,0.00,0,0.00,0.00,0.00,1.8,0.0,300,0.85,0.48,0.025,95,82,13.8,168,13.7,318,0.900,0.44,0.15,1.70,0.529,1.91
+H01,Retrograde_Halo,Retrograde plus minimum asymmetric halo,2.0e13,60,1.0e13,6.0e12,0.00,0,0.00,0.00,0.00,1.8,0.0,300,0.85,0.50,0.014,74,79,13.3,164,13.5,305,0.902,0.44,0.16,1.72,0.524,2.04
+C01,CESL_Stress_Low,Retrograde halo plus low tensile CESL,2.0e13,60,1.0e13,6.0e12,0.80,30,0.32,-0.10,-0.16,1.8,0.0,300,0.85,0.50,0.014,74,79,13.5,171,13.7,320,0.905,0.44,0.16,1.72,0.526,2.06
+C02,CESL_Stress_Mid,Retrograde halo plus medium tensile CESL,2.0e13,60,1.0e13,6.0e12,1.50,40,0.58,-0.16,-0.24,1.8,0.0,300,0.85,0.49,0.016,76,80,13.8,178,13.9,337,0.910,0.44,0.16,1.72,0.529,2.11
+C03,CESL_Stress_High,Retrograde halo plus high tensile CESL,2.0e13,60,1.0e13,6.0e12,2.20,50,0.76,-0.21,-0.31,1.8,0.0,300,0.85,0.47,0.027,88,84,14.0,183,14.2,350,0.912,0.44,0.16,1.72,0.530,2.24
